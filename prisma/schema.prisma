@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Caregiver {
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String    @db.VarChar(100)
+  email           String    @unique @db.VarChar(254)
+  passwordHash    String    @map("password_hash")
+  phone           String    @default("") @db.VarChar(30)
+  profileImage    String    @default("") @map("profile_image") @db.VarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  patients        Patient[]
+  memories        Memory[]  @relation("CaregiverMemories")
+  createdMemories Memory[]  @relation("CreatedMemories")
+
+  @@map("caregivers")
+}
+
+model Patient {
+  id                           String         @id @default(uuid()) @db.Uuid
+  caregiverId                  String         @map("caregiver_id") @db.Uuid
+  name                         String         @db.VarChar(100)
+  dateOfBirth                  DateTime       @map("date_of_birth")
+  gender                       String         @default("") @db.VarChar(30)
+  profileImage                 String         @default("") @map("profile_image") @db.VarChar(500)
+  medicalNotes                 String         @default("") @map("medical_notes") @db.VarChar(2000)
+  emergencyContactName         String         @default("") @map("emergency_contact_name") @db.VarChar(100)
+  emergencyContactPhone        String         @default("") @map("emergency_contact_phone") @db.VarChar(30)
+  emergencyContactRelationship String         @default("") @map("emergency_contact_relationship") @db.VarChar(60)
+  createdAt                    DateTime       @default(now()) @map("created_at")
+  updatedAt                    DateTime       @updatedAt @map("updated_at")
+  caregiver                    Caregiver      @relation(fields: [caregiverId], references: [id], onDelete: Restrict)
+  familyMembers                FamilyMember[]
+  memories                     Memory[]
+
+  @@index([caregiverId, createdAt(sort: Desc)])
+  @@map("patients")
+}
+
+model FamilyMember {
+  id           String   @id @default(uuid()) @db.Uuid
+  patientId    String   @map("patient_id") @db.Uuid
+  name         String   @db.VarChar(100)
+  relationship String   @db.VarChar(60)
+  profileImage String   @default("") @map("profile_image") @db.VarChar(500)
+  description  String   @default("") @db.VarChar(1000)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  patient      Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  memories     Memory[]
+
+  @@index([patientId, createdAt(sort: Desc)])
+  @@map("family_members")
+}
+
+model Memory {
+  id             String        @id @default(uuid()) @db.Uuid
+  patientId      String        @map("patient_id") @db.Uuid
+  caregiverId    String        @map("caregiver_id") @db.Uuid
+  familyMemberId String?       @map("family_member_id") @db.Uuid
+  title          String        @db.VarChar(120)
+  caption        String        @default("") @db.VarChar(1500)
+  memoryDate     DateTime      @map("memory_date")
+  storageKey     String        @unique @map("storage_key") @db.VarChar(320)
+  mimeType       String        @map("mime_type") @db.VarChar(50)
+  fileSize       Int           @map("file_size")
+  width          Int?
+  height         Int?
+  status         String        @default("active") @db.VarChar(30)
+  createdBy      String        @map("created_by") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  patient        Patient       @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  caregiver      Caregiver     @relation("CaregiverMemories", fields: [caregiverId], references: [id], onDelete: Restrict)
+  creator        Caregiver     @relation("CreatedMemories", fields: [createdBy], references: [id], onDelete: Restrict)
+  familyMember   FamilyMember? @relation(fields: [familyMemberId], references: [id], onDelete: SetNull)
+
+  @@index([caregiverId, patientId, memoryDate(sort: Desc)])
+  @@index([patientId, createdAt(sort: Desc)])
+  @@index([familyMemberId])
+  @@index([status])
+  @@map("memories")
+}
+
+model StorageCleanupTask {
+  id          String    @id @default(uuid()) @db.Uuid
+  storageKey  String    @unique @map("storage_key") @db.VarChar(320)
+  memoryId    String?   @map("memory_id") @db.Uuid
+  caregiverId String    @map("caregiver_id") @db.Uuid
+  reason      String    @db.VarChar(80)
+  attempts    Int       @default(1)
+  lastError   String    @default("") @map("last_error") @db.VarChar(500)
+  resolvedAt  DateTime? @map("resolved_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([caregiverId, resolvedAt])
+  @@map("storage_cleanup_tasks")
+}

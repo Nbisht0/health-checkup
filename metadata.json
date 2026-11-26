@@ -1,0 +1,6 @@
+{
+  "name": "NeuroAid",
+  "description": "Cognitive assistance and caregiver support platform for elderly individuals experiencing memory difficulties.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
